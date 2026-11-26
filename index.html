@@ -31,6 +31,10 @@ href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.m
     <!-- Vlastiti CSS -->
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="navbar.css">
+    <script
+  src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+  async defer>
+</script>
 </head>
 
 <body>
@@ -591,6 +595,21 @@ href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.m
           placeholder="Napišite nam svoje pitanje..."></textarea>
                             </div>
 
+                              <div class="cf-turnstile"
+       data-sitekey="0x4AAAAAAFpaLBsTZe9ogNzm">
+  </div>
+</div>
+
+<div style="position:absolute;left:-9999px;"
+     aria-hidden="true">
+  <label for="website-field">Web stranica</label>
+  <input type="text"
+         id="website-field"
+         name="website"
+         tabindex="-1"
+         autocomplete="off">
+</div>
+
                             <div class="col-12">
                                 <button type="submit" class="btn btn-luxury-primary w-100">
                                     Pošaljite upit
@@ -775,54 +794,77 @@ document.querySelectorAll(".navbar .btn-nav-action").forEach(link => {
 <script>
 const contactForm = document.getElementById("contact-form");
 
+const API_URL =
+  "https://almare-contact-api.roko6755.workers.dev/api/contact";
+
 if (contactForm) {
-    contactForm.addEventListener("submit", async function (event) {
-        event.preventDefault();
+  contactForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
 
-        if (!contactForm.reportValidity()) return;
+    if (!contactForm.reportValidity()) return;
 
-        const button = contactForm.querySelector('button[type="submit"]');
-        const originalHTML = button.innerHTML;
-        button.disabled = true;
-        button.textContent = "Slanje upita...";
+    const formData = new FormData(contactForm);
+    const token = formData.get("cf-turnstile-response");
 
-        const formData = new FormData(contactForm);
+    if (!token) {
+      alert("Molimo potvrdite zaštitu od spama.");
+      return;
+    }
 
-        const data = {
-            name: formData.get("name"),
-            email: formData.get("email"),
-            arrival_date: formData.get("arrival_date"),
-            departure_date: formData.get("departure_date"),
-            guests: formData.get("guests"),
-            message: formData.get("message") || ""
-        };
+    const button = contactForm.querySelector(
+      'button[type="submit"]'
+    );
 
-        try {
-            const response = await fetch("http://localhost:3000/api/contact", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(data)
-            });
+    const originalHTML = button.innerHTML;
 
-            const result = await response.json();
+    button.disabled = true;
+    button.textContent = "Slanje upita...";
 
-            if (!response.ok) {
-                throw new Error(result.message || "Slanje nije uspjelo.");
-            }
+    try {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          name: formData.get("name"),
+          email: formData.get("email"),
+          arrival_date: formData.get("arrival_date"),
+          departure_date: formData.get("departure_date"),
+          guests: formData.get("guests"),
+          message: formData.get("message") || "",
+          website: formData.get("website") || "",
+          turnstileToken: token
+        })
+      });
 
-            alert("Hvala! Vaš upit uspješno je poslan.");
-            contactForm.reset();
+      const result = await response.json();
 
-        } catch (error) {
-            console.error("Greška pri slanju:", error);
-            alert("Upit nije poslan. Provjerite radi li server.");
-        } finally {
-            button.disabled = false;
-            button.innerHTML = originalHTML;
-        }
-    });
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Slanje nije uspjelo."
+        );
+      }
+
+      alert("Hvala! Vaš upit uspješno je poslan.");
+      contactForm.reset();
+
+    } catch (error) {
+      console.error("Greška pri slanju:", error);
+
+      alert(
+        error.message || "Došlo je do greške pri slanju."
+      );
+
+    } finally {
+      button.disabled = false;
+      button.innerHTML = originalHTML;
+
+      if (window.turnstile) {
+        window.turnstile.reset();
+      }
+    }
+  });
 }
 </script>
 
